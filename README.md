@@ -4,7 +4,7 @@ A visual piano-learning reference designed for a laptop or tablet on an acoustic
 
 ## Current implementation: Steps 1–4
 
-The app includes the domain models, a dual-mode playback clock, a generated C–G–Am–F demo timeline, an 88-key keyboard with Auto-Fit range, and a Canvas note highway with measure guides, chord banner, and pressed-hand colors. Practice mode uses the Salamander Grand Piano sampler with tempo scaling, A/B looping, hand/backing/piano mutes, and an audible three-second count-in. MIDI files can be dropped into the app and assigned to either hand, backing audio, or muted. The optional Spotify mode uses PKCE and Spotify's Web Playback SDK.
+The app includes the domain models, a dual-mode playback clock, a generated C–G–Am–F demo timeline, an 88-key keyboard with Auto-Fit range, and a Canvas note highway with measure guides, chord banner, and pressed-hand colors. Practice mode uses the Salamander Grand Piano sampler with tempo scaling, A/B looping, hand/backing/piano mutes, and an audible three-second count-in. The practice catalog includes two Mutopia Project public-domain MIDI pieces; other MIDI files can be dropped into the app and assigned to either hand, backing audio, or muted. The optional Spotify mode uses PKCE and Spotify's Web Playback SDK.
 
 ### Folder structure
 
@@ -18,6 +18,7 @@ src/
   data/
     demoSong.ts        # Generated four-bar C–G–Am–F song
     importMidi.ts      # MIDI parsing, hand-role defaults, and chord detection
+    songCatalog.ts     # Bundled MIDI catalog metadata and source links
   components/
     PianoKeyboard.tsx  # Responsive 88-key keyboard and pressed-key visuals
     PianoRollCanvas.tsx # DPR-scaled RAF highway, beats, chord banner, and notes
@@ -29,6 +30,7 @@ src/
   index.css            # Tailwind entry point and global styles
   main.tsx             # React entry point
 index.html
+public/songs/         # Public-domain Mutopia Project MIDI files
 vite.config.ts
 tsconfig.json
 tsconfig.app.json
@@ -64,6 +66,17 @@ Restart Vite after editing the environment file. The browser uses Authorization 
 Spotify's Web Playback SDK is loaded from Spotify's hosted SDK script at integration time; PKCE uses browser APIs and does not need a separate OAuth package.
 
 The practice sampler loads Salamander Grand Piano MP3 samples from the public Tone.js sample host on demand. Imported percussion tracks are listed but ignored by the piano roll and practice sampler. Single piano/keyboard tracks are split at MIDI 60; other track assignments can be changed in the mixer. Spotify reference playback is full speed, with a ±500 ms visual offset and adjustable fall speed.
+
+### Bundled practice catalog
+
+The included MIDI assets are identified as Public Domain on their Mutopia Project records:
+
+| Piece | Source record | License |
+| --- | --- | --- |
+| J. S. Bach, *Polonaise in F major, BWV Anh. 117a* | [Mutopia piece 1013](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1013) | Public Domain |
+| Beethoven, *Piano Sonata No. 1, Op. 2 No. 1, I. Allegro* | [Mutopia piece 1211](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1211) | Public Domain |
+
+The source MIDI files are bundled in `public/songs/`; choose them from the Catalog control. Check the linked source records for license details before reusing or redistributing the assets.
 
 ### Commands
 

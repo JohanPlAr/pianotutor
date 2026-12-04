@@ -17,30 +17,25 @@ interface PianoKeyboardProps {
   showNoteNames: boolean;
 }
 
-const HAND_STYLES = {
-  left: {
-    white: {
-      background: 'linear-gradient(180deg, #67e8f9 0%, #06b6d4 72%, #0891b2 100%)',
-      boxShadow:
-        'inset 0 5px 9px rgb(8 47 73 / 48%), inset 0 0 0 1px #0e7490, 0 0 18px rgb(34 211 238 / 65%)',
-    },
-    black: {
-      background: 'linear-gradient(90deg, #0e7490 0%, #22d3ee 45%, #164e63 100%)',
-      boxShadow:
-        'inset 0 5px 9px rgb(8 47 73 / 72%), inset 0 0 0 1px #67e8f9, 0 0 16px rgb(34 211 238 / 70%)',
-    },
+const HAND_ACCENTS = {
+  left: { edge: '#0891b2', glow: 'rgb(34 211 238 / 58%)' },
+  right: { edge: '#ea580c', glow: 'rgb(251 146 60 / 58%)' },
+} as const;
+
+const KEY_SURFACES = {
+  white: {
+    background:
+      'linear-gradient(180deg, #fffefa 0%, #faf9f4 74%, #e7e5df 100%)',
+    borderColor: '#cbd0d5',
+    boxShadow:
+      'inset 1px 0 0 rgb(255 255 255 / 90%), inset -1px 0 0 rgb(148 163 184 / 30%), inset 0 -8px 10px rgb(15 23 42 / 7%), 0 2px 0 #9ca3af',
   },
-  right: {
-    white: {
-      background: 'linear-gradient(180deg, #fdba74 0%, #f97316 72%, #c2410c 100%)',
-      boxShadow:
-        'inset 0 5px 9px rgb(124 45 18 / 48%), inset 0 0 0 1px #c2410c, 0 0 18px rgb(251 146 60 / 65%)',
-    },
-    black: {
-      background: 'linear-gradient(90deg, #9a3412 0%, #fb923c 45%, #7c2d12 100%)',
-      boxShadow:
-        'inset 0 5px 9px rgb(67 20 7 / 72%), inset 0 0 0 1px #fdba74, 0 0 16px rgb(251 146 60 / 70%)',
-    },
+  black: {
+    background:
+      'linear-gradient(90deg, #050505 0%, #222 28%, #101010 72%, #030303 100%)',
+    borderColor: '#050505',
+    boxShadow:
+      'inset 1px 0 0 rgb(255 255 255 / 10%), inset -1px 0 0 rgb(0 0 0 / 80%), inset 0 3px 4px rgb(255 255 255 / 10%), 0 5px 0 #030303, 0 7px 8px rgb(0 0 0 / 55%)',
   },
 } as const;
 
@@ -86,9 +81,8 @@ export function PianoKeyboard({
         const hand = activeHandByMidi.get(key.midi);
         const isMiddleC = key.midi === 60;
         const label = getPianoNoteName(key.midi);
-        const activeStyle = hand
-          ? HAND_STYLES[hand][key.isBlack ? 'black' : 'white']
-          : undefined;
+        const keySurface = KEY_SURFACES[key.isBlack ? 'black' : 'white'];
+        const handAccent = hand ? HAND_ACCENTS[hand] : undefined;
 
         return (
           <div
@@ -100,28 +94,18 @@ export function PianoKeyboard({
             className={`absolute select-none p-0 ${
               key.isBlack
                 ? 'top-0 z-20 h-[62%] rounded-b-md border border-slate-950'
-                : 'bottom-0 z-10 rounded-b-lg border border-slate-300'
+                : 'bottom-0 z-10 h-full rounded-b-[5px] border-x border-b border-slate-300'
             } ${hand ? 'translate-y-1' : ''} ${
               isMiddleC ? 'outline outline-2 outline-offset-[-3px] outline-amber-400' : ''
             }`}
             style={{
               left: key.left,
               width: key.width,
-              ...(activeStyle
-                ? activeStyle
-                : key.isBlack
-                  ? {
-                      background:
-                        'linear-gradient(90deg, #0f172a 0%, #334155 38%, #020617 100%)',
-                      boxShadow:
-                        'inset 0 3px 5px rgb(255 255 255 / 13%), 0 5px 0 #020617, 0 7px 8px rgb(0 0 0 / 55%)',
-                    }
-                  : {
-                      background:
-                        'linear-gradient(180deg, #ffffff 0%, #f1f5f9 72%, #cbd5e1 100%)',
-                      boxShadow:
-                        'inset 0 0 0 1px rgb(148 163 184 / 45%), 0 5px 0 #64748b, 0 7px 8px rgb(0 0 0 / 30%)',
-                    }),
+              background: keySurface.background,
+              borderColor: handAccent?.edge ?? keySurface.borderColor,
+              boxShadow: handAccent
+                ? `${keySurface.boxShadow}, inset 0 0 0 2px ${handAccent.edge}, 0 0 15px ${handAccent.glow}`
+                : keySurface.boxShadow,
               transform: hand ? 'translateY(4px)' : undefined,
             }}
           >

@@ -15,6 +15,7 @@ import { PianoKeyboard, type ActivePianoNote } from './components/PianoKeyboard'
 import { PianoRollCanvas } from './components/PianoRollCanvas';
 import { demoSong } from './data/demoSong';
 import { parseMidiFile } from './data/importMidi';
+import { SONG_CATALOG } from './data/songCatalog';
 import type { SongTimeline, TrackRole } from './domain/song';
 import {
   FULL_PIANO_RANGE,
@@ -47,6 +48,7 @@ export function App() {
   const [activeNotes, setActiveNotes] = useState<ActivePianoNote[]>([]);
   const [canvasError, setCanvasError] = useState<string | null>(null);
   const [midiError, setMidiError] = useState<string | null>(null);
+  const [catalogLoadingId, setCatalogLoadingId] = useState<string | null>(null);
   const [spotifyError, setSpotifyError] = useState<string | null>(null);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [fallSpeed, setFallSpeed] = useState(125);
@@ -68,6 +70,11 @@ export function App() {
     (total, track) => total + (track.isPercussion ? 0 : track.notes.length),
     0,
   );
+  const activeCatalogSong = SONG_CATALOG.find(({ id }) => id === song.id);
+  const selectedCatalogId =
+    song.id === demoSong.id
+      ? demoSong.id
+      : activeCatalogSong?.id ?? '';
   const keyboardRange = useMemo<MidiRange>(
     () =>
       autoFit
@@ -233,6 +240,41 @@ export function App() {
       setSong(importedSong);
     } catch (error) {
       setMidiError(errorMessage(error));
+    }
+  }
+
+  async function loadCatalogSong(songId: string): Promise<void> {
+    if (songId === demoSong.id) {
+      setMidiError(null);
+      setSong(demoSong);
+      return;
+    }
+    const catalogSong = SONG_CATALOG.find(({ id }) => id === songId);
+    if (!catalogSong) {
+      return;
+    }
+
+    setMidiError(null);
+    setCatalogLoadingId(songId);
+    try {
+      const response = await fetch(catalogSong.fileUrl);
+      if (!response.ok) {
+        throw new Error(`Could not load catalog MIDI (${response.status}).`);
+      }
+      const file = new File([await response.arrayBuffer()], catalogSong.fileName, {
+        type: 'audio/midi',
+      });
+      const parsedSong = await parseMidiFile(file);
+      setSong({
+        ...parsedSong,
+        id: catalogSong.id,
+        title: catalogSong.title,
+        artist: catalogSong.composer,
+      });
+    } catch (error) {
+      setMidiError(errorMessage(error));
+    } finally {
+      setCatalogLoadingId(null);
     }
   }
 
@@ -536,22 +578,62 @@ export function App() {
             <p className="text-sm text-slate-300">
               Drop a <strong>.mid</strong> or <strong>.midi</strong> file here to load its tracks.
             </p>
-            <label className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-bold hover:bg-slate-700">
-              Choose MIDI
-              <input
-                type="file"
-                accept=".mid,.midi,audio/midi,audio/x-midi"
-                className="sr-only"
-                onChange={(event) => {
-                  void importFile(event.currentTarget.files?.[0]);
-                  event.currentTarget.value = '';
-                }}
-              />
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-sm font-bold">
+                Catalog
+                <select
+                  aria-label="Practice song catalog"
+                  value={selectedCatalogId}
+                  disabled={catalogLoadingId !== null}
+                  onChange={(event) =>
+                    void loadCatalogSong(event.currentTarget.value)
+                  }
+                  className="max-w-64 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm"
+                >
+                  <option value="">Select a practice song</option>
+                  <option value={demoSong.id}>{demoSong.title} · Demo</option>
+                  {SONG_CATALOG.map((catalogSong) => (
+                    <option key={catalogSong.id} value={catalogSong.id}>
+                      {catalogSong.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-bold hover:bg-slate-700">
+                Choose MIDI
+                <input
+                  type="file"
+                  accept=".mid,.midi,audio/midi,audio/x-midi"
+                  className="sr-only"
+                  onChange={(event) => {
+                    void importFile(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = '';
+                  }}
+                />
+              </label>
+              {catalogLoadingId && (
+                <span className="text-xs text-cyan-200" role="status">
+                  Loading song…
+                </span>
+              )}
+            </div>
           </div>
           {midiError && (
             <p role="alert" className="mt-2 text-sm text-red-300">
-              MIDI import failed: {midiError}
+              Song load failed: {midiError}
+            </p>
+          )}
+          {activeCatalogSong && (
+            <p className="mt-2 text-xs text-slate-400">
+              Source:{' '}
+              <a
+                href={activeCatalogSong.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-cyan-300 underline underline-offset-2"
+              >
+                {activeCatalogSong.sourceTitle}
+              </a>
             </p>
           )}
           {song.id !== demoSong.id && (
