@@ -1,1 +1,74 @@
-# pianotutor
+# Piano Tutor
+
+A visual piano-learning reference designed for a laptop or tablet on an acoustic piano music stand.
+
+## Current implementation: Steps 1–4
+
+The app includes the domain models, a dual-mode playback clock, a generated C–G–Am–F demo timeline, an 88-key keyboard with Auto-Fit range, and a Canvas note highway with measure guides, chord banner, and pressed-hand colors. Practice mode uses the Salamander Grand Piano sampler with tempo scaling, A/B looping, hand/backing/piano mutes, and an audible three-second count-in. MIDI files can be dropped into the app and assigned to either hand, backing audio, or muted. The optional Spotify mode uses PKCE and Spotify's Web Playback SDK.
+
+### Folder structure
+
+```text
+src/
+  audio/
+    PracticePlayer.ts  # Count-in, loop, hand mute, tempo, and sampler scheduling
+    SpotifyReferencePlayer.ts # Spotify PKCE auth, search, playback, and clock
+    SyncClock.ts       # AudioContext-anchored practice and interpolated Spotify clock
+    salamanderPiano.ts # Salamander Grand Piano sample preset for smplr
+  data/
+    demoSong.ts        # Generated four-bar C–G–Am–F song
+    importMidi.ts      # MIDI parsing, hand-role defaults, and chord detection
+  components/
+    PianoKeyboard.tsx  # Responsive 88-key keyboard and pressed-key visuals
+    PianoRollCanvas.tsx # DPR-scaled RAF highway, beats, chord banner, and notes
+  domain/
+    song.ts            # SongTimeline, Track, NoteEvent, and chord types
+  piano/
+    keyboardGeometry.ts # MIDI range, key bounds, and pixel coordinate mapping
+  App.tsx              # MIDI mixer, dual playback modes, and kid-friendly controls
+  index.css            # Tailwind entry point and global styles
+  main.tsx             # React entry point
+index.html
+vite.config.ts
+tsconfig.json
+tsconfig.app.json
+tsconfig.node.json
+```
+
+### Packages
+
+Installed for this scaffold:
+
+```sh
+npm install react react-dom
+npm install -D typescript @types/node @types/react @types/react-dom vite @vitejs/plugin-react tailwindcss @tailwindcss/vite
+```
+
+Installed for practice audio and MIDI parsing:
+
+```sh
+npm install smplr @tonejs/midi
+```
+
+### Spotify setup (optional)
+
+Create a Spotify Developer application, enable Web Playback, and add the exact local redirect URL to its allowed Redirect URIs (for example `http://localhost:5173/`). Spotify Web Playback requires a Premium account. Set these values in an untracked `.env.local` file in the project root:
+
+```dotenv
+VITE_SPOTIFY_CLIENT_ID=your_spotify_client_id
+VITE_SPOTIFY_REDIRECT_URI=http://localhost:5173/
+```
+
+Restart Vite after editing the environment file. The browser uses Authorization Code with PKCE; no client secret is required or should be added. Refresh tokens are kept in session storage, and Spotify playback audio is not analyzed with Web Audio.
+
+Spotify's Web Playback SDK is loaded from Spotify's hosted SDK script at integration time; PKCE uses browser APIs and does not need a separate OAuth package.
+
+The practice sampler loads Salamander Grand Piano MP3 samples from the public Tone.js sample host on demand. Imported percussion tracks are listed but ignored by the piano roll and practice sampler. Single piano/keyboard tracks are split at MIDI 60; other track assignments can be changed in the mixer. Spotify reference playback is full speed, with a ±500 ms visual offset and adjustable fall speed.
+
+### Commands
+
+```sh
+npm run dev       # Start the Vite development server
+npm run build     # Type-check and create a production build
+npm run preview   # Preview the production build locally
+```
