@@ -16,7 +16,11 @@ import { PianoRollCanvas } from './components/PianoRollCanvas';
 import { demoSong } from './data/demoSong';
 import { parseMidiFile } from './data/importMidi';
 import { SONG_CATALOG } from './data/songCatalog';
-import type { SongTimeline, TrackRole } from './domain/song';
+import {
+  isHandTrack,
+  type SongTimeline,
+  type TrackRole,
+} from './domain/song';
 import {
   FULL_PIANO_RANGE,
   getAutoFitMidiRange,
@@ -37,6 +41,7 @@ export function App() {
   const player = useMemo(() => new PracticePlayer(song), [song]);
   const spotify = useMemo(() => new SpotifyReferencePlayer(), []);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>('practice');
+  const [focusMode, setFocusMode] = useState(false);
   const [playerState, setPlayerState] = useState<PracticePlayerState>(
     player.getState(),
   );
@@ -79,13 +84,7 @@ export function App() {
     () =>
       autoFit
         ? getAutoFitMidiRange(
-            song.tracks
-              .filter(
-                (track) =>
-                  !track.isPercussion &&
-                  (track.role === 'left' || track.role === 'right'),
-              )
-              .flatMap((track) => track.notes),
+            song.tracks.filter(isHandTrack).flatMap((track) => track.notes),
           )
         : FULL_PIANO_RANGE,
     [autoFit, song],
@@ -142,6 +141,10 @@ export function App() {
   }, [spotify]);
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && focusMode) {
+        setFocusMode(false);
+        return;
+      }
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -186,6 +189,7 @@ export function App() {
       if (isPlaying) {
         player.pause();
       } else {
+        setFocusMode(true);
         await player.play();
       }
       return;
@@ -193,6 +197,9 @@ export function App() {
     if (!spotifyState.isReady) {
       await spotify.connect();
     } else if (spotifyState.currentTrack) {
+      if (!spotifyState.isPlaying) {
+        setFocusMode(true);
+      }
       await spotify.togglePlayback();
     }
   }
@@ -327,14 +334,25 @@ export function App() {
         return;
       }
       await spotify.playTrack(track.uri);
+      setFocusMode(true);
     } catch (error) {
       setSpotifyError(errorMessage(error));
     }
   }
 
   return (
-    <main className="flex min-h-screen flex-col gap-2 bg-slate-950 px-3 py-2 text-slate-100 sm:px-6 sm:py-5">
-      <header className="mx-auto w-full max-w-[1500px]">
+    <main
+      className={`flex flex-col bg-slate-950 text-slate-100 ${
+        focusMode
+          ? 'h-[100dvh] overflow-hidden'
+          : 'min-h-screen gap-2 px-3 py-2 sm:px-6 sm:py-5'
+      }`}
+    >
+      <header
+        className={`mx-auto w-full max-w-[1500px] ${
+          focusMode ? 'hidden' : ''
+        }`}
+      >
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
@@ -377,6 +395,12 @@ export function App() {
               Spotify Reference
             </ModeButton>
           </div>
+          <ControlButton
+            pressed={focusMode}
+            onClick={() => setFocusMode(true)}
+            label="Focus View"
+            tone="cyan"
+          />
           {playbackMode === 'practice' ? (
             <>
               <button
@@ -797,26 +821,71 @@ export function App() {
         )}
       </header>
 
+      {focusMode && (
+        <div className="fixed right-3 top-3 z-50 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void togglePlayback().catch((error: unknown) =>
+              setSpotifyError(errorMessage(error)),
+            )}
+            className="min-h-11 min-w-24 rounded-xl border border-emerald-400 bg-emerald-700/95 px-4 py-2 text-sm font-black text-white shadow-lg backdrop-blur hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {playbackMode === 'practice'
+              ? isPlaying
+                ? 'Pause'
+                : playerState.phase === 'paused'
+                  ? 'Resume'
+                  : 'Play'
+              : spotifyState.isPlaying
+                ? 'Pause'
+                : spotifyState.currentTrack
+                  ? 'Resume'
+                  : 'Connect'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFocusMode(false)}
+            aria-label="Show menus (Escape)"
+            className="min-h-11 rounded-xl border border-slate-500 bg-slate-900/90 px-3 py-2 text-sm font-bold text-white shadow-lg backdrop-blur hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            Show menus
+          </button>
+        </div>
+      )}
+
       <section
         aria-label="Falling notes and piano keyboard"
-        className="mx-auto mt-auto w-full max-w-[1500px]"
+        className={
+          focusMode
+            ? 'flex min-h-0 w-full flex-1'
+            : 'mx-auto mt-auto w-full max-w-[1500px]'
+        }
       >
-        <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
-          <span>
-            {noteCount} notes · {keyboardRange.min}–{keyboardRange.max} MIDI
-          </span>
-          <span>
-            {playbackMode === 'practice'
-              ? 'Salamander Grand Piano · 3-second count-in'
-              : 'Spotify reference · full-speed audio'}
-          </span>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-slate-700 bg-slate-950">
+        {!focusMode && (
+          <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
+            <span>
+              {noteCount} notes · {keyboardRange.min}–{keyboardRange.max} MIDI
+            </span>
+            <span>
+              {playbackMode === 'practice'
+                ? 'Salamander Grand Piano · 3-second count-in'
+                : 'Spotify reference · full-speed audio'}
+            </span>
+          </div>
+        )}
+        <div
+          className={
+            focusMode
+              ? 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-950'
+              : 'overflow-hidden rounded-xl border border-slate-700 bg-slate-950'
+          }
+        >
           <PianoRollCanvas
             song={song}
             range={keyboardRange}
             player={displayPlayer}
             pixelsPerSecond={fallSpeed}
+            focusMode={focusMode}
             showNoteNames={showNoteNames}
             onActiveNotesChange={setActiveNotes}
             onCanvasError={setCanvasError}
@@ -824,17 +893,22 @@ export function App() {
           <PianoKeyboard
             range={keyboardRange}
             activeNotes={activeNotes}
+            focusMode={focusMode}
             showNoteNames={showNoteNames}
           />
         </div>
-        <div className="mt-2 flex justify-between text-xs text-slate-500">
-          <span>{getPianoNoteName(keyboardRange.min)}</span>
-          <span>A0 · 88 keys · C8</span>
-          <span>{getPianoNoteName(keyboardRange.max)}</span>
-        </div>
-        <p className="mt-1 text-center text-xs text-slate-500">
-          Space: play/pause · ←/→: jump one bar
-        </p>
+        {!focusMode && (
+          <>
+            <div className="mt-2 flex justify-between text-xs text-slate-500">
+              <span>{getPianoNoteName(keyboardRange.min)}</span>
+              <span>A0 · 88 keys · C8</span>
+              <span>{getPianoNoteName(keyboardRange.max)}</span>
+            </div>
+            <p className="mt-1 text-center text-xs text-slate-500">
+              Space: play/pause · ←/→: jump one bar
+            </p>
+          </>
+        )}
       </section>
     </main>
   );

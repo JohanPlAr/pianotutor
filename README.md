@@ -6,6 +6,8 @@ A visual piano-learning reference designed for a laptop or tablet on an acoustic
 
 The app includes the domain models, a dual-mode playback clock, a generated C–G–Am–F demo timeline, an 88-key keyboard with Auto-Fit range, and a Canvas note highway with measure guides, chord banner, and pressed-hand colors. Practice mode uses the Salamander Grand Piano sampler with tempo scaling, A/B looping, hand/backing/piano mutes, and an audible three-second count-in. The practice catalog includes two Mutopia Project public-domain MIDI pieces; other MIDI files can be dropped into the app and assigned to either hand, backing audio, or muted. The optional Spotify mode uses PKCE and Spotify's Web Playback SDK.
 
+Playback enters Focus View automatically. Focus View hides the menus and expands the note highway and keyboard to the screen, while keeping playback and “Show menus” controls visible; press Escape to restore the menus.
+
 ### Folder structure
 
 ```text

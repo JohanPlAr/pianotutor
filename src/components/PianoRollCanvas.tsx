@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
-import type { SongTimeline } from '../domain/song';
+import {
+  isHandTrack,
+  type HandTrack,
+  type SongTimeline,
+} from '../domain/song';
 import type { PracticeFrame } from '../audio/PracticePlayer';
 import {
   getPianoKeyLayout,
@@ -13,6 +17,7 @@ interface PianoRollCanvasProps {
   range: MidiRange;
   player: PlaybackFrameSource;
   pixelsPerSecond: number;
+  focusMode: boolean;
   showNoteNames: boolean;
   onActiveNotesChange: (notes: ActivePianoNote[]) => void;
   onCanvasError: (message: string) => void;
@@ -29,6 +34,7 @@ export interface PlaybackFrameSource {
 }
 
 export function PianoRollCanvas(props: PianoRollCanvasProps) {
+  const { focusMode } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const latestProps = useRef(props);
   const activeNotesSignature = useRef('');
@@ -74,6 +80,7 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
 
       const context = canvas.getContext('2d');
       const frame = player.advanceFrame();
+      const handTracks = song.tracks.filter(isHandTrack);
       if (context) {
         context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         drawPianoRoll(
@@ -81,6 +88,7 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
           width,
           height,
           song,
+          handTracks,
           range,
           frame,
           showNoteNames,
@@ -91,7 +99,7 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
         onCanvasError('This browser does not support 2D canvas rendering.');
       }
 
-      const activeNotes = getActiveNotes(song, frame);
+      const activeNotes = getActiveNotes(handTracks, frame);
       const signature = activeNotes
         .map(({ midi, hand }) => `${midi}:${hand}`)
         .join(',');
@@ -112,26 +120,22 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
       ref={canvasRef}
       role="img"
       aria-label="Falling note piano roll with a chord banner and beat guides"
-      className="block h-[clamp(150px,22vh,320px)] w-full bg-slate-900"
+      className={`block w-full bg-slate-900 ${
+        focusMode ? 'min-h-0 flex-1' : 'h-[clamp(150px,22vh,320px)]'
+      }`}
     />
   );
 }
 
 function getActiveNotes(
-  song: SongTimeline,
+  tracks: readonly HandTrack[],
   frame: PracticeFrame,
 ): ActivePianoNote[] {
   if (frame.phase !== 'playing') {
     return [];
   }
   const activeByMidi = new Map<number, ActivePianoNote>();
-  for (const track of song.tracks) {
-    if (
-      track.isPercussion ||
-      (track.role !== 'left' && track.role !== 'right')
-    ) {
-      continue;
-    }
+  for (const track of tracks) {
     for (const note of track.notes) {
       if (
         note.startMs <= frame.timeMs &&
@@ -149,6 +153,7 @@ function drawPianoRoll(
   width: number,
   height: number,
   song: SongTimeline,
+  handTracks: readonly HandTrack[],
   range: MidiRange,
   frame: PracticeFrame,
   showNoteNames: boolean,
@@ -184,7 +189,7 @@ function drawPianoRoll(
     width,
     CHORD_BANNER_HEIGHT,
     strikeY,
-    song,
+    handTracks,
     keyBoundsByMidi,
     frame.timeMs,
     showNoteNames,
@@ -257,31 +262,27 @@ function drawNotes(
   width: number,
   top: number,
   strikeY: number,
-  song: SongTimeline,
+  handTracks: readonly HandTrack[],
   keyBoundsByMidi: ReadonlyMap<number, { left: number; width: number }>,
   timeMs: number,
   showNoteNames: boolean,
   pixelsPerSecond: number,
 ): void {
-  for (const track of song.tracks) {
-    if (
-      track.isPercussion ||
-      (track.role !== 'left' && track.role !== 'right')
-    ) {
-      continue;
-    }
+  for (const track of handTracks) {
     const colors = HAND_COLORS[track.role];
     for (const note of track.notes) {
       const bounds = keyBoundsByMidi.get(note.midi);
       if (!bounds) {
         continue;
       }
-      const noteY = strikeY - ((note.startMs - timeMs) * pixelsPerSecond) / 1000;
+      const hitY =
+        strikeY - ((note.startMs - timeMs) * pixelsPerSecond) / 1000;
       const noteHeight = Math.max(
         8,
         (note.durationMs * pixelsPerSecond) / 1000,
       );
-      if (noteY + noteHeight < top || noteY > strikeY) {
+      const noteTop = hitY - noteHeight;
+      if (hitY < top || noteTop > strikeY) {
         continue;
       }
       const left = Math.max(0, bounds.left + 1);
@@ -289,8 +290,8 @@ function drawNotes(
         2,
         Math.min(width - left, bounds.width - 2),
       );
-      const visibleTop = Math.max(top, noteY);
-      const visibleBottom = Math.min(strikeY, noteY + noteHeight);
+      const visibleTop = Math.max(top, noteTop);
+      const visibleBottom = Math.min(strikeY, hitY);
       const visibleHeight = Math.max(1, visibleBottom - visibleTop);
 
       context.save();

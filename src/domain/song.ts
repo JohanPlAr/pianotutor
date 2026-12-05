@@ -18,6 +18,16 @@ export interface Track {
   notes: NoteEvent[];
 }
 
+export type HandTrack = Track & {
+  role: Extract<TrackRole, 'left' | 'right'>;
+};
+
+export function isHandTrack(track: Track): track is HandTrack {
+  return (
+    !track.isPercussion && (track.role === 'left' || track.role === 'right')
+  );
+}
+
 export interface ChordEvent {
   name: string;
   startMs: number;

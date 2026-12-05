@@ -14,12 +14,23 @@ export interface ActivePianoNote {
 interface PianoKeyboardProps {
   range: MidiRange;
   activeNotes: readonly ActivePianoNote[];
+  focusMode: boolean;
   showNoteNames: boolean;
 }
 
 const HAND_ACCENTS = {
-  left: { edge: '#0891b2', glow: 'rgb(34 211 238 / 58%)' },
-  right: { edge: '#ea580c', glow: 'rgb(251 146 60 / 58%)' },
+  left: {
+    edge: '#22d3ee',
+    core: 'rgb(165 243 252 / 100%)',
+    glow: 'rgb(34 211 238 / 100%)',
+    wash: 'rgb(34 211 238 / 22%)',
+  },
+  right: {
+    edge: '#fb923c',
+    core: 'rgb(255 237 213 / 100%)',
+    glow: 'rgb(251 146 60 / 100%)',
+    wash: 'rgb(251 146 60 / 22%)',
+  },
 } as const;
 
 const KEY_SURFACES = {
@@ -42,6 +53,7 @@ const KEY_SURFACES = {
 export function PianoKeyboard({
   range,
   activeNotes,
+  focusMode,
   showNoteNames,
 }: PianoKeyboardProps) {
   const keyboardRef = useRef<HTMLDivElement>(null);
@@ -75,7 +87,11 @@ export function PianoKeyboard({
       ref={keyboardRef}
       role="group"
       aria-label={`Piano keyboard, MIDI notes ${range.min} through ${range.max}`}
-      className="relative h-[clamp(120px,19vh,200px)] w-full overflow-hidden bg-slate-950"
+      className={`relative w-full shrink-0 overflow-hidden bg-slate-950 ${
+        focusMode
+          ? 'h-[clamp(140px,24vh,240px)]'
+          : 'h-[clamp(120px,19vh,200px)]'
+      }`}
     >
       {keyLayout.map((key) => {
         const hand = activeHandByMidi.get(key.midi);
@@ -101,17 +117,19 @@ export function PianoKeyboard({
             style={{
               left: key.left,
               width: key.width,
-              background: keySurface.background,
+              background: handAccent
+                ? `linear-gradient(180deg, ${handAccent.wash}, rgb(15 23 42 / 22%)), ${keySurface.background}`
+                : keySurface.background,
               borderColor: handAccent?.edge ?? keySurface.borderColor,
               boxShadow: handAccent
-                ? `${keySurface.boxShadow}, inset 0 0 0 2px ${handAccent.edge}, 0 0 15px ${handAccent.glow}`
+                ? `${keySurface.boxShadow}, inset 0 0 0 2px ${handAccent.edge}, inset 0 -12px 12px rgb(15 23 42 / 28%), inset 0 0 12px ${handAccent.wash}, 0 0 6px 1px ${handAccent.glow}`
                 : keySurface.boxShadow,
               transform: hand ? 'translateY(4px)' : undefined,
             }}
           >
             {showNoteNames && (
               <span
-                className={`pointer-events-none absolute inset-x-0 bottom-2 overflow-hidden text-center font-bold leading-none ${
+                className={`pointer-events-none absolute inset-x-0 bottom-2 z-10 overflow-hidden text-center font-bold leading-none ${
                   key.isBlack
                     ? 'text-[8px] text-slate-100 sm:text-[10px]'
                     : 'text-[9px] text-slate-700 sm:text-xs'
@@ -121,6 +139,32 @@ export function PianoKeyboard({
               </span>
             )}
           </div>
+        );
+      })}
+      {keyLayout.map((key) => {
+        const hand = activeHandByMidi.get(key.midi);
+        if (!hand) {
+          return null;
+        }
+        const neon = HAND_ACCENTS[hand];
+        return (
+          <div
+            key={`neon-${key.midi}`}
+            aria-hidden="true"
+            data-neon-midi={key.midi}
+            className={`pointer-events-none absolute border-2 ${
+              key.isBlack
+                ? 'top-0 z-30 h-[62%] rounded-b-md'
+                : 'bottom-0 z-[15] h-full rounded-b-[5px]'
+            }`}
+            style={{
+              left: key.left,
+              width: key.width,
+              borderColor: neon.core,
+              boxShadow: `0 0 3px 1px ${neon.core}, 0 0 8px 2px ${neon.glow}, inset 0 0 6px 1px ${neon.glow}`,
+              mixBlendMode: 'screen',
+            }}
+          />
         );
       })}
     </div>
