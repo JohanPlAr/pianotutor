@@ -87,3 +87,24 @@ npm run dev       # Start the Vite development server
 npm run build     # Type-check and create a production build
 npm run preview   # Preview the production build locally
 ```
+
+### Publish on GitHub Pages
+
+The repository includes a GitHub Actions workflow that builds and deploys the
+app when changes are pushed to `main`.
+
+1. Push this repository to GitHub. If it should be publicly available, change
+   its visibility to **Public** in **Settings → General → Danger Zone**.
+2. In **Settings → Pages**, set the build and deployment source to **GitHub
+   Actions**.
+3. After the workflow succeeds, the app will be available at
+   `https://johanplar.github.io/pianotutor/`.
+
+The Spotify client ID is public browser configuration, not a client secret. To
+enable Spotify on the deployed site, add a repository Actions variable named
+`VITE_SPOTIFY_CLIENT_ID` in **Settings → Secrets and variables → Actions →
+Variables**. Then add
+`https://johanplar.github.io/pianotutor/` to the Spotify app's allowed Redirect
+URIs. The workflow supplies this redirect URI during the production build.
+Spotify remains optional; the practice demo and bundled catalog do not require
+credentials. Never put a Spotify client secret in this frontend app.
